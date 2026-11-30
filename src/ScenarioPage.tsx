@@ -31,6 +31,11 @@ interface ScenarioPageProps {
   onOpenInPlayground: (variant: Variant, body: string) => void
   // Phones: back to the scenario list, which is a screen of its own there.
   onBackToList?: () => void
+  // "Edit a copy" of a built-in, or "Edit scenario" for one of mine.
+  onEdit?: () => void
+  editLabel?: string
+  // Above the page: for a shared design, what to do with it.
+  banner?: ReactNode
 }
 
 function instanceTitle(instance: CardInstance): string {
@@ -348,7 +353,7 @@ function summariseRequest(body: string): { title: string; detail: string } {
 // --- page -------------------------------------------------------------------------
 
 export default function ScenarioPage(props: ScenarioPageProps) {
-  const { scenario, variant, onVariant, formats, onFormats, options, onOptions, linkForm, onLinkForm, onOpenInPlayground, onBackToList } = props
+  const { scenario, variant, onVariant, formats, onFormats, options, onOptions, linkForm, onLinkForm, onOpenInPlayground, onBackToList, onEdit, editLabel, banner } = props
   // Marks this page in the return URL, so returning from Yivi (even in a new tab)
   // picks the session up again. A page that is itself such a return keeps its id.
   // A fresh id per page load; a page Yivi brought back reads its record once and
@@ -513,10 +518,16 @@ export default function ScenarioPage(props: ScenarioPageProps) {
               ‹ Scenarios
             </button>
           )}
+          {scenario.group === "mine" && <span className="text-[12px] font-semibold uppercase tracking-wide text-[#6b6969]">My scenario</span>}
           <h1 className="text-2xl font-bold text-[#484747] m-0">{scenario.title}</h1>
           <p className="text-[14px] leading-[22px] text-[#5f5d5d] m-0">{scenario.description}</p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
+          {onEdit && (
+            <SmallButton onClick={onEdit} disabled={running}>
+              {editLabel ?? "Edit a copy"}
+            </SmallButton>
+          )}
           <Segmented<Variant>
             label="Protocol variant"
             value={variant}
@@ -529,6 +540,8 @@ export default function ScenarioPage(props: ScenarioPageProps) {
           />
         </div>
       </header>
+
+      {banner}
 
       {(scenario.unavailable.irma || scenario.unavailable.dcql || v.note) && (
       <div className="flex flex-col gap-1 shrink-0">

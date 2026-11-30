@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { GROUPS } from "./scenarios/types"
 import type { GroupId, Scenario } from "./scenarios/types"
 import { SCENARIOS } from "./scenarios/index"
 import type { Route } from "./route"
+import { createDesign, useDesigns } from "./designs/store"
+import { emptyDesign, parseDesign } from "./designs/model"
 
 type Filter = "all" | "irma" | "dcql"
 
@@ -30,6 +32,25 @@ export default function Sidebar({ route, onNavigate }: SidebarProps) {
   const current = route.view === "scenario" ? route.scenario : null
   const currentGroup = SCENARIOS.find((s) => s.id === current)?.group
   const [open, setOpen] = useState<Partial<Record<GroupId, boolean>>>(currentGroup ? { [currentGroup]: true } : { basics: true })
+  const designs = useDesigns()
+  const mineId = route.view === "mine" || route.view === "editor" ? route.id : null
+  const mine = designs.filter((d) => !query || [d.title, d.description].some((t) => t.toLowerCase().includes(query.toLowerCase())))
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [importError, setImportError] = useState("")
+
+  const newDesign = () => onNavigate({ view: "editor", id: createDesign(emptyDesign()).id })
+
+  const importFile = async (file: File | undefined) => {
+    if (!file) return
+    setImportError("")
+    try {
+      const design = parseDesign(JSON.parse(await file.text()))
+      if (!design) throw new Error()
+      onNavigate({ view: "editor", id: createDesign(design).id })
+    } catch {
+      setImportError(`${file.name} isn't a scenario this tool can read.`)
+    }
+  }
 
   const visible = useMemo(
     () =>
@@ -71,6 +92,37 @@ export default function Sidebar({ route, onNavigate }: SidebarProps) {
           </button>
         ))}
       </div>
+
+      <div className="flex flex-col">
+        <div className="flex items-center justify-between min-h-10 px-1 text-[14px] font-bold text-[#484747]">
+          <span>My scenarios</span>
+          <span className="font-mono text-[12px] font-normal text-[#6b6969]">{mine.length}</span>
+        </div>
+        {designs.length === 0 && <span className="px-1 pb-1 text-[13px] text-[#6b6969]">Nothing saved in this browser yet.</span>}
+        {mine.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            aria-current={d.id === mineId ? "page" : undefined}
+            onClick={() => onNavigate({ view: "mine", id: d.id })}
+            className={`${linkClass(d.id === mineId)} py-1 flex items-center justify-between gap-2`}
+          >
+            <span className="min-w-0">{d.title}</span>
+            {d.origin && <span className="shrink-0 text-[12px] font-normal text-[#6b6969]">{d.origin}</span>}
+          </button>
+        ))}
+        <div className="flex gap-1">
+          <button type="button" onClick={newDesign} className="flex-1 min-h-11 px-3 rounded-md border-0 bg-transparent text-left text-[14px] font-semibold text-[#00508a] cursor-pointer hover:bg-[#F5FAFC]">
+            + New scenario
+          </button>
+          <button type="button" onClick={() => fileInput.current?.click()} className="min-h-11 px-3 rounded-md border-0 bg-transparent text-[13px] font-semibold text-[#00508a] cursor-pointer hover:bg-[#F5FAFC]">
+            Import .json
+          </button>
+          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => importFile(e.target.files?.[0]).then(() => (e.target.value = ""))} />
+        </div>
+        {importError && <span role="alert" className="px-1 text-[13px] text-[#a8172f]">{importError}</span>}
+      </div>
+      <div className="h-px bg-[#E6E1DD] my-1" />
 
       {GROUPS.map((g) => {
         const items = visible.filter((s) => s.group === g.id)

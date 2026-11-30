@@ -84,7 +84,8 @@ export interface DcqlVariant {
   note?: string
 }
 
-export type GroupId = "basics" | "complex" | "values" | "rich" | "extras" | "edge"
+// "mine": a scenario designed in the editor, not one of the built-ins.
+export type GroupId = "basics" | "complex" | "values" | "rich" | "extras" | "edge" | "mine"
 
 export interface Scenario {
   id: string

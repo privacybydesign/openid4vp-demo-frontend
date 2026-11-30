@@ -11,6 +11,13 @@ import type { LinkForm } from "./walletLink"
 
 export type Route =
   | { view: "scenario"; scenario: string }
+  // One of my scenarios, run on the scenario page; and the same one in the editor.
+  // The run page's URL carries the design too (`data`), so it can be copied as a
+  // link, and runs in a browser that doesn't have it (Yivi's in-app one).
+  | { view: "mine"; id: string; data?: string }
+  | { view: "editor"; id: string }
+  // A design someone shared: `?design=1.…`, the design itself.
+  | { view: "shared"; data: string }
   | { view: "cards" }
   | { view: "coverage" }
   | { view: "playground" }
@@ -47,6 +54,9 @@ export function readUrl(search = window.location.search): UrlState {
 
   let route: Route
   if (p.has("tab") || p.get("view") === "playground") route = { view: "playground" }
+  else if (p.get("mine")) route = { view: "mine", id: p.get("mine")!, data: p.get("design") ?? undefined }
+  else if (p.get("design")) route = { view: "shared", data: p.get("design")! }
+  else if (p.get("edit")) route = { view: "editor", id: p.get("edit")! }
   else if (p.get("view") === "cards") route = { view: "cards" }
   else if (p.has("scenario") && findScenario(p.get("scenario")!)) route = { view: "scenario", scenario: p.get("scenario")! }
   else route = { view: "coverage" }
@@ -59,11 +69,18 @@ export function readUrl(search = window.location.search): UrlState {
 export function writeUrl(state: UrlState, push: boolean) {
   if (state.route.view === "playground") return // the Playground writes its own
   const p = new URLSearchParams()
-  if (state.route.view === "scenario") {
-    p.set("scenario", state.route.scenario)
+  const r = state.route
+  if (r.view === "scenario" || r.view === "mine" || r.view === "shared") {
+    if (r.view === "scenario") p.set("scenario", r.scenario)
+    else if (r.view === "mine") {
+      p.set("mine", r.id)
+      if (r.data) p.set("design", r.data)
+    } else p.set("design", r.data)
     if (state.variant) p.set("variant", state.variant)
     const fmt = Object.entries(state.formats).filter(([, f]) => f === "vcdm")
     if (fmt.length) p.set("fmt", fmt.map(([c, f]) => `${c}:${f}`).join(","))
+  } else if (r.view === "editor") {
+    p.set("edit", r.id)
   } else {
     p.set("view", state.route.view)
   }

@@ -159,6 +159,34 @@ tap "‹ Safari".
 All raw JSON is shown through `JsonView`, so it is always highlighted; ESLint
 rejects `JSON.stringify` inside JSX.
 
+## My scenarios: the scenario editor
+
+Besides the built-ins, you can design your own scenarios (sidebar → My scenarios
+→ New scenario, or "Edit a copy" on any built-in). A design is protocol-neutral:
+"all of" a list of cards and "one of" groups, with per card the claims to ask
+for, required values, and DCQL's `multiple`, plus the wallet setup and notes.
+`src/designs/compile.ts` turns it into an IRMA condiscon and a DCQL query for the
+Veramo verifier, exactly or not at all: if a protocol can't express part of the
+design (IRMA takes one required value, has no `multiple`, allows one
+non-singleton card per option; a card or claim a source lacks), that variant is
+unavailable, with every reason listed, rather than running something close. It
+then runs on the normal scenario page.
+
+- Claims are the card catalogue's value keys. Where each one goes in irma-demo
+  and in the Veramo SD-JWT VC is read off `cards.ts`'s own mapping functions
+  (`src/designs/claims.ts`), so there is no second table to keep in sync.
+- Designs are saved as you edit, in this browser's localStorage
+  (`sessionTool.designs`). Delete has Undo; Download/Import .json moves one by file.
+- Share link: `?design=1.<base64url>`, the design deflated into the URL. Nothing
+  is uploaded. Opening one runs it, with Save to My scenarios / Edit a copy.
+- "Edit a copy" reads a built-in's IRMA or DCQL request back into blocks and lists
+  what didn't carry over (mdocs, cards added during the session, …).
+- The run page's URL is `?mine=<id>&design=1.…`: the design rides along, so the
+  address bar is a working link, and returning from Yivi into another browser (or
+  Yivi's in-app one) still runs and resumes it. There it shows the Save banner; in
+  the browser that has the design, the saved copy wins. The editor's URL
+  (`?edit=<id>`) is only the id.
+
 ## Build / lint / test
 
 ```sh
