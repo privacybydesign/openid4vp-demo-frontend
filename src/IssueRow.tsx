@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import type { ReactNode } from "react"
 import type { CardInstance, Source, VeramoFormat } from "./scenarios/types"
 import { canIssue, issue } from "./scenarios/run"
 import type { Issuance } from "./scenarios/run"
@@ -18,6 +19,8 @@ interface IssueRowProps {
   summary?: string
   // Show the summary inline, for a card that appears more than once in a setup.
   showSummary?: boolean
+  // A line under the title, always shown: the catalogue puts the credential type there.
+  detail?: ReactNode
   source: Source
   instances: CardInstance[]
   veramoFormat?: VeramoFormat
@@ -51,6 +54,7 @@ export default function IssueRow({
   subtitle,
   summary,
   showSummary = false,
+  detail,
   source,
   instances,
   veramoFormat,
@@ -153,29 +157,37 @@ export default function IssueRow({
     <div className="flex flex-col gap-2 py-1.5 border-t border-[#EFEBE8] first:border-t-0">
       <div className="flex items-center justify-between gap-3 min-h-9">
         {/* The type and values are on hover: the row itself is just what to issue. */}
-        <div className="flex items-baseline gap-2 flex-wrap min-w-0 cursor-default" title={[subtitle, summary].filter(Boolean).join("\n")}>
-          <span className="font-semibold text-[14.5px] text-[#484747]">{title}</span>
-          {showSummary && summary && <span className="text-[13px] text-[#6b6969] break-all">{summary}</span>}
-          {wantRevoked && <span className="text-[13px] text-[#a8172f]">revoked after issuing</span>}
-          {wantExpired && (
-            <span className="text-[13px] text-[#7a5212]">
-              {!expiresSoon
-                ? "to expire it, move the phone's clock past its validity"
-                : secondsLeft === null
-                  ? `expires ${EXPIRES_IN_SECONDS} s after issuing`
-                  : secondsLeft > 0
-                    ? `expires in ${secondsLeft} s`
-                    : "expired"}
-            </span>
-          )}
+        <div className="flex flex-col gap-0.5 min-w-0 cursor-default" title={[subtitle, summary].filter(Boolean).join("\n")}>
+          <div className="flex items-baseline gap-2 flex-wrap min-w-0">
+            <span className="font-semibold text-[14.5px] text-[#484747]">{title}</span>
+            {showSummary && summary && <span className="text-[13px] text-[#6b6969] break-all">{summary}</span>}
+            {wantRevoked && <span className="text-[13px] text-[#a8172f]">revoked after issuing</span>}
+            {wantExpired && (
+              <span className="text-[13px] text-[#7a5212]">
+                {!expiresSoon
+                  ? "to expire it, move the phone's clock past its validity"
+                  : secondsLeft === null
+                    ? `expires ${EXPIRES_IN_SECONDS} s after issuing`
+                    : secondsLeft > 0
+                      ? `expires in ${secondsLeft} s`
+                      : "expired"}
+              </span>
+            )}
+          </div>
+          {detail}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {tag && <Tag tone={tag.tone}>{tag.label}</Tag>}
           {source === "pbdf" ? (
+            // The tick only counts toward a scenario's setup; the catalogue has nothing to count.
+            !onDone ? (
+              <span className="text-[13px] text-[#484747]">In the app</span>
+            ) : (
             <label className="flex items-center gap-1.5 text-[13px] text-[#484747] cursor-pointer">
               <input type="checkbox" className="w-4 h-4 accent-[#00508a]" checked={pbdfDone} onChange={(e) => setPbdfDone(e.target.checked)} />
               In the app
             </label>
+            )
           ) : blocked ? (
             <Tag tone="amber">To add</Tag>
           ) : open ? (

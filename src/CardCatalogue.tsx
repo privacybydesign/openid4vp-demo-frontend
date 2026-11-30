@@ -18,6 +18,9 @@ interface Way {
   source: Source
   subtitle: string
   type: string
+  // Which issuer it goes through, and how a wallet decides to trust it.
+  issuer: string
+  trust: string
   veramoFormat?: VeramoFormat
   eudiConfiguration?: number
   available: boolean
@@ -25,9 +28,9 @@ interface Way {
 
 function waysOf(card: CardDef): Way[] {
   const ways: Way[] = []
-  if (card.irma) ways.push({ key: "irma", format: "Idemix", source: "irma", subtitle: "irma-demo · issued by this tool", type: card.irma.credential, available: true })
+  if (card.irma) ways.push({ key: "irma", format: "Idemix", source: "irma", subtitle: "irma-demo · issued by this tool", type: card.irma.credential, issuer: "IRMA server is.demo.staging.yivi.app", trust: "Yivi scheme (irma-demo)", available: true })
   if (card.pbdf)
-    ways.push({ key: "pbdf", format: "SD-JWT VC", source: "pbdf", subtitle: "pbdf-staging · from the real staging issuer", type: card.pbdf.credential, available: true })
+    ways.push({ key: "pbdf", format: "SD-JWT VC", source: "pbdf", subtitle: "pbdf-staging · from the real staging issuer", type: card.pbdf.credential, issuer: "Yivi issuer (pbdf-staging)", trust: "x509", available: true })
   if (card.veramo) {
     for (const f of ["sd", "vcdm"] as const) {
       ways.push({
@@ -36,6 +39,8 @@ function waysOf(card: CardDef): Way[] {
         source: "veramo",
         subtitle: "Veramo · issued by this tool",
         type: `${veramoConfigurationId(card, f)} · ${f === "sd" ? "dc+sd-jwt" : "vc+sd-jwt"}`,
+        issuer: "Veramo test-issuer",
+        trust: "did:web",
         veramoFormat: f,
         available: card.veramo.available[f],
       })
@@ -48,6 +53,8 @@ function waysOf(card: CardDef): Way[] {
       source: "eudi",
       subtitle: `EUDI issuer · ${e.label} · issued by this tool, you confirm`,
       type: e.configurationId,
+      issuer: "EUDI issuer",
+      trust: "x509",
       eudiConfiguration: i,
       available: true,
     })
@@ -157,6 +164,13 @@ export default function CardCatalogue({
               <IssueRow
                 title={FORMAT_TITLE[w.format]}
                 subtitle={w.type}
+                detail={
+                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] text-[#6b6969]">
+                    <span className="font-mono break-all">{w.type}</span>
+                    <span>via {w.issuer}</span>
+                    <Tag>{w.trust}</Tag>
+                  </span>
+                }
                 summary={w.subtitle}
                 source={w.source}
                 instances={[{ card: current.id, values: values[current.id] }]}
