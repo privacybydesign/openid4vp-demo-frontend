@@ -76,11 +76,9 @@ function label(key: string): string {
 export default function CardCatalogue({
   linkForm,
   onLinkForm,
-  device,
 }: {
   linkForm: LinkForm
   onLinkForm: (l: LinkForm) => void
-  device: "qr" | "same"
 }) {
   const [filter, setFilter] = useState<"All" | Format>("All")
   const visible = CARDS.filter((c) => filter === "All" || waysOf(c).some((w) => w.format === filter))
@@ -177,7 +175,6 @@ export default function CardCatalogue({
                 veramoFormat={w.veramoFormat}
                 eudiConfiguration={w.eudiConfiguration}
                 linkForm={linkForm}
-                device={device}
               />
             </div>
           ))}

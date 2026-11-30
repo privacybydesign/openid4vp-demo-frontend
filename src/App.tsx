@@ -71,7 +71,7 @@ export default function App() {
     const tab = v === "irma" ? "irma-verifier" : scenario?.dcql?.source === "veramo" ? "veramo-verifier" : "eudi-verifier"
     const p = new URLSearchParams({ tab, request: encodeRequestParam(body) })
     if (tab === "veramo-verifier" && options.prefix === "did:web") p.set("prefix", "did:web")
-    if (linkForm !== "scheme") p.set("link", linkForm)
+    p.set("link", linkForm)
     window.history.pushState(null, "", `?${p}`)
     setPlaygroundKey((k) => k + 1)
     setRoute({ view: "playground" })
@@ -117,7 +117,7 @@ export default function App() {
             </button>
           )}
           {route.view === "coverage" && <CoveragePage onNavigate={navigate} />}
-          {route.view === "cards" && <CardCatalogue linkForm={linkForm} onLinkForm={setLinkForm} device={options.device} />}
+          {route.view === "cards" && <CardCatalogue linkForm={linkForm} onLinkForm={setLinkForm} />}
           {route.view === "playground" && <Playground key={playgroundKey} />}
         </main>
       </div>

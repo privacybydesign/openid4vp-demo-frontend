@@ -24,16 +24,16 @@ export interface UrlState {
 }
 
 const LINK_FORMS: LinkForm[] = ["scheme", "universal", "universal-staging"]
+// open.staging.yivi.app: the scenarios run against staging.
+export const DEFAULT_LINK_FORM: LinkForm = "universal-staging"
 
 export function readUrl(search = window.location.search): UrlState {
   const p = new URLSearchParams(search)
   const linkParam = p.get("link") as LinkForm | null
-  const linkForm = linkParam && LINK_FORMS.includes(linkParam) ? linkParam : "scheme"
+  const linkForm = linkParam && LINK_FORMS.includes(linkParam) ? linkParam : DEFAULT_LINK_FORM
   const defaults = defaultOptions()
-  const device = p.get("device")
   const options: SessionOptions = {
     kind: p.get("kind") === "sign" ? "sign" : defaults.kind,
-    device: device === "same" || device === "qr" ? device : defaults.device,
     pairing: p.get("pairing") === "on",
     returnTo: (["none", "website", "inapp", "email", "phone"] as const).find((r) => r === p.get("return")) ?? defaults.returnTo,
     prefix: p.get("prefix") === "did:web" ? "did:web" : defaults.prefix,
@@ -70,12 +70,11 @@ export function writeUrl(state: UrlState, push: boolean) {
   const o = state.options
   const defaults = defaultOptions()
   if (o.kind !== defaults.kind) p.set("kind", o.kind)
-  if (o.device !== defaults.device) p.set("device", o.device)
   if (o.pairing) p.set("pairing", "on")
   if (o.returnTo !== defaults.returnTo) p.set("return", o.returnTo)
   if (o.prefix !== defaults.prefix) p.set("prefix", o.prefix)
   if (o.transport !== defaults.transport) p.set("via", o.transport)
-  if (state.linkForm !== "scheme") p.set("link", state.linkForm)
+  if (state.linkForm !== DEFAULT_LINK_FORM) p.set("link", state.linkForm)
   const url = `?${p}`
   if (url === window.location.search) return
   if (push) window.history.pushState(null, "", url)

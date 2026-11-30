@@ -52,7 +52,6 @@ function SetupColumn({
   variant,
   formats,
   linkForm,
-  device,
   onProgress,
   className,
 }: {
@@ -60,7 +59,6 @@ function SetupColumn({
   variant: Variant
   formats: FormatChoice
   linkForm: LinkForm
-  device: "qr" | "same"
   onProgress: (todo: number) => void
   className?: string
 }) {
@@ -103,7 +101,6 @@ function SetupColumn({
             source="irma"
             instances={bulk}
             linkForm={linkForm}
-            device={device}
             buttonLabel="Issue all"
           />
         )}
@@ -121,7 +118,6 @@ function SetupColumn({
               instances={[instance]}
               veramoFormat={format}
               linkForm={linkForm}
-              device={device}
               onDone={report(`b${i}`)}
             />
           )
@@ -152,7 +148,6 @@ function SetupColumn({
                     instances={[instance]}
                     veramoFormat={formats[instance.card] ?? "sd"}
                     linkForm={linkForm}
-                    device={device}
                   />
                 )
               })}
@@ -228,12 +223,7 @@ function OptionsBar({
           <Segmented label="Verifier identifier" disabled={disabled} value={options.prefix} onChange={set("prefix")} options={[{ id: "did:jwk", label: "did:jwk" }, { id: "did:web", label: "did:web" }]} />
         </Row>
       )}
-      {!dcApi && (
-        <Row label="Started on">
-          <Segmented label="Started on" disabled={disabled} value={options.device} onChange={set("device")} options={[{ id: "qr", label: "Other device (QR)" }, { id: "same", label: "This phone" }]} />
-        </Row>
-      )}
-      {irma && options.device === "qr" && (
+      {irma && (
         <Row label="Pairing code">
           <Segmented
             label="Pairing code"
@@ -246,24 +236,20 @@ function OptionsBar({
       )}
       {irma && (
         <Row label="Afterwards return to">
-          {/* With a QR the app only offers to call a tel: return URL; it ignores the rest on another device. */}
           <Segmented
             label="Afterwards return to"
             disabled={disabled}
-            value={effectiveReturn(options)}
+            value={options.returnTo}
             onChange={set("returnTo")}
-            options={
-              options.device === "qr"
-                ? [{ id: "none", label: "Nothing" }, { id: "phone", label: "Phone call" }]
-                : [
-                    { id: "none", label: "Nothing" },
-                    { id: "website", label: "This page" },
-                    { id: "inapp", label: "This page, in Yivi" },
-                    { id: "email", label: "Email" },
-                    { id: "phone", label: "Phone call" },
-                  ]
-            }
+            options={[
+              { id: "none", label: "Nothing" },
+              { id: "website", label: "This page" },
+              { id: "inapp", label: "This page, in Yivi" },
+              { id: "email", label: "Email" },
+              { id: "phone", label: "Phone call" },
+            ]}
           />
+          {options.returnTo !== "none" && options.returnTo !== "phone" && <Hint>Only after Open Yivi: after a scanned QR, Yivi only follows a phone call.</Hint>}
         </Row>
       )}
       {!dcApi && (
@@ -279,39 +265,6 @@ function OptionsBar({
       )}
     </div>
   )
-}
-
-// The return option that applies: a QR session only keeps a phone number.
-function effectiveReturn(options: SessionOptions): SessionOptions["returnTo"] {
-  return options.device === "qr" && options.returnTo !== "phone" ? "none" : options.returnTo
-}
-
-const RETURN_LABEL: Record<SessionOptions["returnTo"], string> = {
-  none: "",
-  website: "Back to this page",
-  inapp: "Back to this page, in Yivi",
-  email: "Back to email",
-  phone: "Then a phone call",
-}
-
-// The options in one line, for the Request column.
-function optionsSummary(variant: Variant, scenario: Scenario, options: SessionOptions, linkForm: LinkForm, formats: FormatChoice): string {
-  const irma = variant === "irma"
-  const dcApi = variant === "dcql" && options.transport === "dcapi"
-  const cards = variant === "dcql" ? veramoCards(scenario) : []
-  const vcdm = cards.filter((c) => formats[c] === "vcdm").length
-  if (dcApi) return ["Digital Credentials API", cards.length ? (vcdm === 0 ? "SD-JWT VC" : `${vcdm} VCDM (not offered)`) : null].filter(Boolean).join(" · ")
-  return [
-    irma && options.kind === "sign" ? "Sign" : null,
-    variant === "dcql" && scenario.dcql!.source === "veramo" ? options.prefix : null,
-    cards.length ? (vcdm === 0 ? "SD-JWT VC" : vcdm === cards.length ? "VCDM" : `${vcdm} of ${cards.length} VCDM`) : null,
-    options.device === "same" ? "This phone" : "QR",
-    irma && options.device === "qr" && options.pairing ? "Pairing code" : null,
-    irma ? RETURN_LABEL[effectiveReturn(options)] || null : null,
-    { scheme: "Custom scheme", universal: "Universal link", "universal-staging": "Universal link (staging)" }[linkForm],
-  ]
-    .filter(Boolean)
-    .join(" · ")
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -410,9 +363,7 @@ export default function ScenarioPage(props: ScenarioPageProps) {
   const [setupTodo, setSetupTodo] = useState(0)
   const [edited, setEdited] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [optionsOpen, setOptionsOpen] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
-  const [sheetQr, setSheetQr] = useState(false)
   const [phase, setPhase] = useState<Phase>(returnedId ? "running" : "ready")
   const [disclosure, setDisclosure] = useState<Disclosure | null>(null)
   const [result, setResult] = useState<DisclosureResult | null>(null)
@@ -488,7 +439,6 @@ export default function ScenarioPage(props: ScenarioPageProps) {
       }
       setDisclosure(d)
       setPhase("running")
-      setSheetQr(false)
       setQrOpen(true)
       follow(d)
     } catch (e) {
@@ -513,8 +463,6 @@ export default function ScenarioPage(props: ScenarioPageProps) {
   const running = phase === "running"
   const statusTone = phase === "done" ? "green" : phase === "running" ? "amber" : phase === "error" ? "red" : "grey"
   const statusLabel = { ready: "", running: "Waiting", done: "Done", error: "Failed" }[phase]
-  const sameDevice = options.device === "same"
-  const showSessionQr = !sameDevice || sheetQr
   const comesBack = variant === "irma" && (options.returnTo === "website" || options.returnTo === "inapp")
   // What happens after Yivi, as the app does it: it opens an IRMA return URL; for
   // OpenID4VP, or without one, Android drops back to this browser and iPhone
@@ -543,7 +491,7 @@ export default function ScenarioPage(props: ScenarioPageProps) {
         <span className="text-[14px] font-semibold text-[#484747]">{disclosure?.walletLink ? "Session running" : "Waiting for the result…"}</span>
         <div className="flex gap-1">
           {disclosure?.walletLink && (
-            <SmallButton onClick={() => setQrOpen(true)}>{sameDevice ? "Open Yivi" : "Show QR"}</SmallButton>
+            <SmallButton onClick={() => setQrOpen(true)}>Show QR</SmallButton>
           )}
           <SmallButton variant="ghost" onClick={cancel}>
             Cancel
@@ -618,7 +566,6 @@ export default function ScenarioPage(props: ScenarioPageProps) {
           variant={variant}
           formats={formats}
           linkForm={linkForm}
-          device={options.device}
           onProgress={setSetupTodo}
           className={tab === "setup" ? "" : "max-xl:hidden"}
         />
@@ -650,27 +597,10 @@ export default function ScenarioPage(props: ScenarioPageProps) {
               </>
             }
           />
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EFEBE8]">
-            <span className="text-[13.5px] text-[#5f5d5d] min-w-0">{optionsSummary(variant, scenario, options, linkForm, formats)}</span>
-            <SmallButton variant="ghost" disabled={running} onClick={() => setOptionsOpen(true)}>
-              Change
-            </SmallButton>
+          <div className="flex flex-col gap-3 pt-3 border-t border-[#EFEBE8]">
+            <OptionsBar variant={variant} scenario={scenario} options={options} onOptions={onOptions} linkForm={linkForm} onLinkForm={onLinkForm} disabled={running} />
+            <FormatSwitches scenario={variant === "dcql" ? scenario : { ...scenario, dcql: undefined }} formats={formats} onFormats={onFormats} disabled={running} />
           </div>
-          <Modal open={optionsOpen} onClose={() => setOptionsOpen(false)} labelledBy="options-title" className="w-[min(34rem,94vw)] bg-white max-md:w-full max-md:max-w-full max-md:mb-0 max-md:rounded-b-none">
-            <div className="flex flex-col gap-4 p-5 max-h-[85vh] overflow-y-auto">
-              <div className="flex items-center justify-between gap-3">
-                <h2 id="options-title" className="text-lg font-bold text-[#484747] m-0">
-                  Session options
-                </h2>
-                <button type="button" className="btn-secondary py-1.5 px-4 text-sm" onClick={() => setOptionsOpen(false)}>
-                  Done
-                </button>
-              </div>
-              <OptionsBar variant={variant} scenario={scenario} options={options} onOptions={onOptions} linkForm={linkForm} onLinkForm={onLinkForm} disabled={running} />
-              <FormatSwitches scenario={variant === "dcql" ? scenario : { ...scenario, dcql: undefined }} formats={formats} onFormats={onFormats} disabled={running} />
-              <Hint>These stay the same for every scenario.</Hint>
-            </div>
-          </Modal>
           <div className="max-xl:hidden">{startControls}</div>
           <Modal
             open={running && qrOpen && !!disclosure?.walletLink}
@@ -680,16 +610,14 @@ export default function ScenarioPage(props: ScenarioPageProps) {
           >
             <div className="flex flex-col items-center gap-4 p-6">
               <h2 id="session-dialog-title" className="text-lg font-bold text-[#484747] m-0 text-center">
-                {sameDevice ? "Continue in Yivi" : scenario.title}
+                {scenario.title}
               </h2>
-              {sameDevice && <p className="text-[14.5px] leading-[22px] text-[#484747] m-0 text-center">{continueText}</p>}
-              {sameDevice && (
-                <a href={link} className="btn-primary no-underline w-full text-center text-[17px]">
-                  Open Yivi
-                </a>
-              )}
-              {showSessionQr && <QRCodeComponent text={stampSecondDeviceForQr(link)} size={sameDevice ? 240 : 320} />}
-              {!sameDevice && <span className="font-semibold text-[#484747]">Waiting for the wallet…</span>}
+              {/* Scan it from another device, or tap Open Yivi under it on this one. */}
+              <QRCodeComponent text={stampSecondDeviceForQr(link)} size={280} />
+              <a href={link} className="btn-primary no-underline w-full text-center text-[17px]">
+                Open Yivi
+              </a>
+              <p className="text-[13.5px] leading-[20px] text-[#6b6969] m-0 text-center">{continueText}</p>
               {isPairing && (
                 <div className="flex flex-col gap-2 w-full">
                   <label htmlFor="pairing-code" className="text-[13.5px] text-[#484747]">
@@ -711,15 +639,6 @@ export default function ScenarioPage(props: ScenarioPageProps) {
                 </div>
               )}
               <div className="flex gap-2 flex-wrap justify-center">
-                {sameDevice ? (
-                  <button type="button" className="btn-secondary" onClick={() => setSheetQr((q) => !q)}>
-                    {sheetQr ? "Hide QR" : "Show QR instead"}
-                  </button>
-                ) : (
-                  <a href={link} className="btn-primary no-underline">
-                    Open Yivi
-                  </a>
-                )}
                 <button type="button" className="btn-secondary" onClick={() => setQrOpen(false)}>
                   Hide
                 </button>

@@ -134,18 +134,19 @@ in `src/scenarios/`; the card catalogue (`cards.ts`) maps each abstract card ont
 each source. **Coverage** (generated from that data) shows what every scenario
 can and can't do, and why.
 
-On a phone the tool works on the same device as the wallet: the scenario list
-is the first screen, a scenario opens on its Request tab (Setup shows how many
-cards are still to issue), sessions start on this phone with an Open Yivi sheet,
-and IRMA sessions return to the page (or open it in Yivi's own browser). The
+Every session shows a QR, with Open Yivi under it for a wallet on the same
+device. Wallet links default to universal links on `open.staging.yivi.app`. On a
+phone the scenario list is the first screen, a scenario opens on its Request tab
+(Setup shows how many cards are still to issue), and IRMA sessions return to the
+page (or open it in Yivi's own browser). The
 return URL carries a random resume id; the session token is kept under that id
 on the tool's server (`/api/resume`, in memory, read once, 30 minutes), so the
 result is picked up in whatever browser Yivi opens. Chained sessions pass the
-return URL on to the next session. A QR session only takes a `tel:` return URL,
-since the app ignores the others on another device.
+return URL on to the next session. After a scanned QR the app only follows a
+`tel:` return URL; the others only work through Open Yivi.
 
 A DCQL scenario can also be sent through the W3C Digital Credentials API
-(Session options → Sent via): the page asks Yivi itself with an unsigned
+(Sent via, in the Request panel): the page asks Yivi itself with an unsigned
 OpenID4VP request (`openid4vp-v1-unsigned`) and reads the response; no verifier
 is involved and nothing checks signatures. It needs Chrome on Android (or a
 desktop Chrome paired with one) and a Yivi build that registers as a Credential

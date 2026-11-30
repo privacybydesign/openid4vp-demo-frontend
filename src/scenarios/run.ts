@@ -160,7 +160,6 @@ export async function issue(source: Source, instances: CardInstance[], options: 
 
 export interface SessionOptions {
   kind: "disclose" | "sign"
-  device: "qr" | "same"
   pairing: boolean
   // "inapp": this page, opened in Yivi's own browser instead of the normal one.
   returnTo: "none" | "website" | "inapp" | "email" | "phone"
@@ -172,21 +171,20 @@ export interface SessionOptions {
 
 export const DEFAULT_OPTIONS: SessionOptions = {
   kind: "disclose",
-  device: "qr",
   pairing: false,
   returnTo: "none",
   prefix: "did:jwk",
   transport: "link",
 }
 
-// On a phone the wallet is on this device: start the session here, and have Yivi
-// bring you back to this page afterwards.
+// On a phone the wallet is likely on this device: have Yivi bring you back to this
+// page afterwards.
 export function isPhone(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)").matches
 }
 
 export function defaultOptions(): SessionOptions {
-  return isPhone() ? { ...DEFAULT_OPTIONS, device: "same", returnTo: "website" } : DEFAULT_OPTIONS
+  return isPhone() ? { ...DEFAULT_OPTIONS, returnTo: "website" } : DEFAULT_OPTIONS
 }
 
 // A fresh id for this page's return URL. It unlocks a stored session token, so
@@ -247,11 +245,9 @@ export function resumeIrma(token: string): Disclosure {
   }
 }
 
-// The return URL a session gets. The app only follows one on the device the
-// session runs on, except tel:, which it offers on any device; so a QR session
-// only gets a phone number.
+// The return URL a session gets. The app only follows one when opened on this
+// device (Open Yivi), except tel:, which it also offers after a scanned QR.
 export function clientReturnUrl(options: SessionOptions, resumeId?: string): string | undefined {
-  if (options.device === "qr" && options.returnTo !== "phone") return undefined
   switch (options.returnTo) {
     case "website":
       return returnUrl(resumeId)
